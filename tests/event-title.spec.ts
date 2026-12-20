@@ -40,7 +40,12 @@ for (const locale of ['ja', 'en'] as const) {
         }
         expect((await heading.boundingBox())!.height).toBeLessThanOrEqual(30)
         expect((await repeated.boundingBox())!.height).toBeLessThanOrEqual(22)
-        expect((await heading.boundingBox())!.width).toBe(width - 32)
+        // on wide screens the header lines up with the answer form's contents, 24px further in on each side
+        expect((await heading.boundingBox())!.width).toBe(width - 32 - (width >= 1024 ? 48 : 0))
+        if (width >= 1024) {
+          const formContent = (await page.locator('#answer-form input[type="text"]').first().boundingBox())!
+          expect(Math.abs((await heading.boundingBox())!.x - formContent.x)).toBeLessThan(1)
+        }
         expect(await heading.locator('..').locator('p').textContent()).toBe(description)
         expect(await results.locator('.response-event-details p').textContent()).toBe(description)
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
