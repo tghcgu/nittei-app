@@ -1619,7 +1619,7 @@ export function ResponsePage({ shareId, event, candidates, responses }: Props) {
         </div>
 
         {/* イベントヘッダー（PCでは下の回答フォームの中身と同じ左端に揃える） */}
-        <div className="mb-1 min-w-0 lg:px-6">
+        <div className="mb-1 min-w-0 lg:mx-6">
           <h1 className="event-title py-0.5 font-serif text-lg leading-6">{event.name}</h1>
           {event.description && (
             <p className="mt-1 max-w-2xl whitespace-pre-wrap break-words text-stone-700"><LinkifiedText text={event.description} /></p>
