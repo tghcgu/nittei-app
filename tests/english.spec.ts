@@ -98,7 +98,7 @@ test('English create, answer, edit, history, language switch, and mobile layout'
   await page.waitForURL(englishUrl)
 
   const firstRow = page.locator('[data-answer-row-id]').first()
-  await firstRow.getByRole('button', { name: 'Add a note', exact: true }).click()
+  await page.getByRole('button', { name: '✎ Notes', exact: true }).click()
   await firstRow.getByPlaceholder('Note (optional)', { exact: true }).fill('Evening')
   for (const width of [1440, 390, 320]) {
     await page.setViewportSize({ width, height: 900 })
