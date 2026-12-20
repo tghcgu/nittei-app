@@ -72,9 +72,9 @@ for (const locale of ['ja', 'en'] as const) {
     await page.locator(`[data-answer-candidate-id="${ids[0]}"][data-answer-value="✕"]`).click()
     await file.setInputFiles(calendar)
     await expect.poll(() => selectedAnswers(page, ids)).toEqual(['✕', '○', '△', '✕', '◎'])
-    await rules.getByRole('button', { name: t('どれも空いていない日を{0}にする', '-'), exact: true }).click()
+    await rules.getByRole('button', { name: t('どれも空いていない日を{0}にする', '△'), exact: true }).click()
     await file.setInputFiles(calendar)
-    await expect.poll(async () => (await selectedAnswers(page, ids))[3]).toBe('-')
+    await expect.poll(async () => (await selectedAnswers(page, ids))[3]).toBe('△')
 
     for (const width of [320, 390, 1440]) {
       await page.setViewportSize({ width, height: 900 })

@@ -97,10 +97,11 @@ test('English create, answer, edit, history, language switch, and mobile layout'
   await page.getByRole('link', { name: 'English', exact: true }).click()
   await page.waitForURL(englishUrl)
 
+  const firstRow = page.locator('[data-answer-row-id]').first()
+  await firstRow.getByRole('button', { name: 'Add a note', exact: true }).click()
+  await firstRow.getByPlaceholder('Note (optional)', { exact: true }).fill('Evening')
   for (const width of [1440, 390, 320]) {
     await page.setViewportSize({ width, height: 900 })
-    await page.locator('[data-answer-candidate-id][data-answer-value="-"]').first().click()
-    await page.getByPlaceholder('Note (optional)', { exact: true }).first().fill('Evening')
     await expect(page.getByRole('button', { name: 'Submit response', exact: true })).toBeVisible()
     const geometry = await page.evaluate(() => {
       const row = document.querySelector('[data-answer-row-id]')!
@@ -110,8 +111,8 @@ test('English create, answer, edit, history, language switch, and mobile layout'
     expect(geometry.scroll).toBeLessThanOrEqual(width)
     expect(geometry.lastRight).toBeLessThanOrEqual(width)
     await page.screenshot({ path: `test-results/english-response-${width}.png`, fullPage: true })
-    await page.getByRole('button', { name: '↶ Undo', exact: true }).click()
   }
+  await firstRow.getByPlaceholder('Note (optional)', { exact: true }).fill('')
   await page.getByRole('link', { name: 'Recent events', exact: true }).click()
   await expect(page.getByRole('link', { name: 'English test 日本語' })).toHaveAttribute('href', /\/en\/e\//)
   for (const [route, heading] of [['contact', 'Contact'], ['privacy', 'Privacy Policy'], ['terms', 'Terms of Use']]) {

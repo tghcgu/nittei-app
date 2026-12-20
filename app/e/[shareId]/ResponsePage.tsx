@@ -113,7 +113,7 @@ function CalendarValuePicker({ label, options, value, onChange, setLabel, clearL
               value === opt.value ? opt.active : opt.idle
             }`}
           >
-            {opt.value === '-' ? '−' : opt.value}
+            {opt.value}
           </button>
         ))}
       </div>
@@ -209,8 +209,9 @@ function readIcsSettings(shareId: string, allowed: readonly AnswerValue[]): IcsS
     const raw = window.localStorage.getItem(icsSettingsKey(shareId))
     if (!raw) return null
     const parsed: Record<string, unknown> = JSON.parse(raw)
+    // 「−」はもう選べないので、前に保存した「−」は「入れない」として読む
     const symbol = (value: unknown, fallback: AnswerValue | null) =>
-      value === null ? null : allowed.includes(value as AnswerValue) ? value as AnswerValue : fallback
+      value === null || value === '-' ? null : allowed.includes(value as AnswerValue) ? value as AnswerValue : fallback
     const clock = (value: unknown) => typeof value === 'string' && /^\d{2}:\d{2}$/.test(value) ? value : ''
     const rules = (value: unknown) => {
       const result: Partial<Record<AnswerValue, IcsRuleInput>> = {}
@@ -380,8 +381,10 @@ export function ResponsePage({ shareId, event, candidates, responses }: Props) {
   const hasLoadedResponsesRef = useRef(false)
   const [name, setName] = useState('')
   const [answers, setAnswers] = useState<Record<string, AnswerValue>>({})
-  // 個別メモ：「-」選択時のみ、候補日ごと（answers.note に保存）
+  // 個別メモ：記号を選んでいない日に ✎ から書く。「-」の回答として answers.note に保存
   const [detailNotes, setDetailNotes] = useState<Record<string, string>>({})
+  // ✎ を押してメモ欄を開いた日。空のまま離れたら ✎ に戻す
+  const [memoOpenId, setMemoOpenId] = useState<string | null>(null)
   // 共通メモ：常時表示、回答全体で1つ（responses.note に保存）
   const [sharedNote, setSharedNote] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -708,6 +711,8 @@ export function ResponsePage({ shareId, event, candidates, responses }: Props) {
     const allowed = answerValuesFor(event.answer_choices)
     return ANSWER_OPTIONS.filter((opt) => allowed.includes(opt.value))
   }, [event.answer_choices])
+  // 入力で選ぶ記号。何も選ばなかった日は「−」として保存するので、「−」のボタンは出さない
+  const inputOptions = useMemo(() => answerOptions.filter((opt) => opt.value !== '-'), [answerOptions])
   // 「−」は記号を選ばなかった日なので集計には出さない（各人の列には残る）
   const countOptions = useMemo(() => answerOptions.filter((opt) => opt.value !== '-'), [answerOptions])
   // 「空いていたら」は ◎○△、「埋まっていたら」は ✕△ の順に、上から時間を決められる
@@ -772,8 +777,10 @@ export function ResponsePage({ shareId, event, candidates, responses }: Props) {
     const newDetailNotes: Record<string, string> = {}
     const newAnswerIds: Record<string, string> = {}
     for (const a of r.answers) {
-      newAnswers[a.candidate_id] = a.value
       newAnswerIds[a.candidate_id] = a.id
+      // メモの無い「−」は何も選ばなかった日なので空欄として読む（一括入力で埋められる）
+      if (a.value === '-' && !a.note?.trim()) continue
+      newAnswers[a.candidate_id] = a.value
       if (a.note) newDetailNotes[a.candidate_id] = a.note
     }
     setAnswers(newAnswers)
@@ -984,7 +991,7 @@ export function ResponsePage({ shareId, event, candidates, responses }: Props) {
         : t("今の設定：時間で記号を決める（その時間が埋まっていたら）")
     }
     if (icsBusyValue === DEFAULT_ICS_SETTINGS.busyValue && icsFreeValue === DEFAULT_ICS_SETTINGS.freeValue) return null
-    const show = (value: AnswerValue | null) => (value === null ? t("入れない") : value === '-' ? '−' : value)
+    const show = (value: AnswerValue | null) => (value === null ? t("入れない") : value)
     return t("今の設定：予定あり {0}、予定なし {1}", show(icsBusyValue), show(icsFreeValue))
   }
 
@@ -1475,6 +1482,18 @@ export function ResponsePage({ shareId, event, candidates, responses }: Props) {
     finishAnswerPaint(session.pointerId)
   }
 
+  // メモを書いた日は「−」の回答として扱う（「入力済の行は変更しない」で守られる）。空にしたら未回答に戻す
+  function changeDetailNote(candidateId: string, note: string) {
+    setDetailNotes((prev) => ({ ...prev, [candidateId]: note }))
+    setAnswers((prev) => {
+      if (prev[candidateId] !== undefined && prev[candidateId] !== '-') return prev
+      const next = { ...prev }
+      if (note.trim()) next[candidateId] = '-'
+      else delete next[candidateId]
+      return next
+    })
+  }
+
   function handleAnswerChange(candidateId: string, value: AnswerValue) {
     commitAnswerChange((current) => {
       const nextAnswers = { ...current.answers }
@@ -1757,7 +1776,7 @@ export function ResponsePage({ shareId, event, candidates, responses }: Props) {
                     <div className="ml-5 flex flex-wrap items-center gap-x-4 gap-y-2 leading-none">
                       <CalendarValuePicker
                         label={t("予定あり：")}
-                        options={answerOptions}
+                        options={inputOptions}
                         value={icsBusyValue}
                         onChange={(value) => updateIcsSettings({ busyValue: value })}
                         setLabel={(value) => t("予定ありを{0}にする", value)}
@@ -1765,7 +1784,7 @@ export function ResponsePage({ shareId, event, candidates, responses }: Props) {
                       />
                       <CalendarValuePicker
                         label={t("予定なし：")}
-                        options={answerOptions}
+                        options={inputOptions}
                         value={icsFreeValue}
                         onChange={(value) => updateIcsSettings({ freeValue: value })}
                         setLabel={(value) => t("予定なしを{0}にする", value)}
@@ -1865,7 +1884,7 @@ export function ResponsePage({ shareId, event, candidates, responses }: Props) {
                       <div className="flex flex-wrap items-center pt-0.5 leading-none">
                         <CalendarValuePicker
                           label={icsRuleWhen === 'free' ? t("どれも空いていない日：") : t("どれも埋まっていない日：")}
-                          options={answerOptions}
+                          options={inputOptions}
                           value={icsFallbackValue}
                           onChange={(value) => updateIcsSettings({ fallbackValues: { ...icsFallbackValues, [icsRuleWhen]: value } })}
                           setLabel={(value) => (icsRuleWhen === 'free' ? t("どれも空いていない日を{0}にする", value) : t("どれも埋まっていない日を{0}にする", value))}
@@ -1945,7 +1964,7 @@ export function ResponsePage({ shareId, event, candidates, responses }: Props) {
               >{t("📋 範囲で一括回答")}</button>
               <div className="flex items-center gap-1">
                 <span className="text-xs text-stone-600">{t("全部これに揃える：")}</span>
-                {answerOptions.map((opt) => {
+                {inputOptions.map((opt) => {
                   const isActive = keepExistingAnswers
                     ? lastSetAllAnswers?.value === opt.value &&
                       lastSetAllAnswers.candidateIds.some((id) => answers[id] === opt.value)
@@ -1960,7 +1979,7 @@ export function ResponsePage({ shareId, event, candidates, responses }: Props) {
                         isActive ? opt.active : opt.idle
                       }`}
                     >
-                      {opt.value === '-' ? '−' : opt.value}
+                      {opt.value}
                     </button>
                     )
                   })}
@@ -2056,7 +2075,7 @@ export function ResponsePage({ shareId, event, candidates, responses }: Props) {
                 </div>
                 {/* 回答選択 */}
                 <div className="mb-2 flex gap-2">
-                  {answerOptions.map((opt) => (
+                  {inputOptions.map((opt) => (
                     <button
                       key={opt.value}
                       type="button"
@@ -2065,7 +2084,7 @@ export function ResponsePage({ shareId, event, candidates, responses }: Props) {
                         bulkValue === opt.value ? opt.active : opt.idle
                       }`}
                     >
-                      {opt.value === '-' ? '−' : opt.value}
+                      {opt.value}
                     </button>
                   ))}
                 </div>
@@ -2113,7 +2132,7 @@ export function ResponsePage({ shareId, event, candidates, responses }: Props) {
                       <span>{t("を")}</span>
                       {/* 「にする」が記号から離れて次の行に落ちないよう、記号とまとめる */}
                       <div className="flex items-center gap-1">
-                        {answerOptions.map((opt) => (
+                        {inputOptions.map((opt) => (
                           <button
                             key={opt.value}
                             type="button"
@@ -2124,7 +2143,7 @@ export function ResponsePage({ shareId, event, candidates, responses }: Props) {
                               bulkTimeValue === opt.value ? opt.active : opt.idle
                             }`}
                           >
-                            {opt.value === '-' ? '−' : opt.value}
+                            {opt.value}
                           </button>
                         ))}
                         <span className="ml-0.5">{t("にする")}</span>
@@ -2207,7 +2226,7 @@ export function ResponsePage({ shareId, event, candidates, responses }: Props) {
                     )}
                   </div>
                   <div className="answer-inputs flex items-center gap-1.5 pr-2">
-                    {answerOptions.map((opt) => (
+                    {inputOptions.map((opt) => (
                       <button
                         key={opt.value}
                         type="button"
@@ -2231,22 +2250,30 @@ export function ResponsePage({ shareId, event, candidates, responses }: Props) {
                           answers[c.id] === opt.value ? opt.active : opt.idle
                         }`}
                       >
-                        {opt.value === '-' ? '−' : opt.value}
+                        {opt.value}
                       </button>
                     ))}
-                    {answers[c.id] === '-' && (
+                    {(answers[c.id] ?? '-') === '-' && (memoOpenId === c.id || detailNotes[c.id] ? (
                       <input
                         type="text"
+                        autoFocus={memoOpenId === c.id}
                         value={detailNotes[c.id] ?? ''}
-                        onChange={(e) =>
-                          setDetailNotes((prev) => ({ ...prev, [c.id]: e.target.value }))
-                        }
+                        onChange={(e) => changeDetailNote(c.id, e.target.value)}
+                        onBlur={() => setMemoOpenId((id) => (id === c.id ? null : id))}
                         placeholder={t("メモ(任意)")}
                         className={`min-w-0 rounded-lg border border-blue-100 bg-blue-50/50 px-1.5 py-1 text-xs text-stone-700 placeholder-stone-500 focus:border-blue-300 focus:outline-none focus:ring-2 focus:ring-blue-100 ${
                           hasVisiblePeerAnswers ? 'w-12 sm:w-32' : 'w-0 flex-1'
                         }`}
                       />
-                    )}
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setMemoOpenId(c.id)}
+                        aria-label={t("メモを書く")}
+                        title={t("メモを書く")}
+                        className="hit-area h-8 w-5 shrink-0 text-sm text-stone-600 transition-colors hover:text-stone-900"
+                      >✎</button>
+                    ))}
                   </div>
                 </div>
               ))}
