@@ -64,7 +64,7 @@ test('Japanese create, optional times, calendar import, answer drag, edit, and r
   await expect(page.locator('[data-answer-candidate-id].bg-emerald-50')).toHaveCount(0)
   await page.getByRole('button', { name: '↷ 進む', exact: true }).click()
   await expect(page.locator('[data-answer-candidate-id].bg-emerald-50')).toHaveCount(3)
-  await page.locator('[data-answer-candidate-id][data-answer-value="-"]').last().click()
+  await page.getByRole('button', { name: 'メモを書く', exact: true }).last().click()
   await page.getByPlaceholder('メモ(任意)', { exact: true }).fill('夕方なら可能')
   await page.getByPlaceholder('全体へのメモ(任意)', { exact: true }).fill('全体メモ')
   await page.getByRole('button', { name: '回答を送信', exact: true }).click()

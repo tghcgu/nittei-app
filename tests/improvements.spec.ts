@@ -41,7 +41,7 @@ for (const locale of ['ja', 'en'] as const) {
     await page.getByRole('button', { name: other.t('\u4f5c\u6210\u3059\u308b'), exact: true }).first().click()
     await page.waitForURL(/\/e\/[a-z0-9]+$/)
     await page.getByPlaceholder(other.t('\u4f8b\uff1a\u5c71\u7530')).fill('Draft participant')
-    await page.locator('[data-answer-candidate-id][data-answer-value="-"]').first().click()
+    await page.getByRole('button', { name: other.t('\u30e1\u30e2\u3092\u66f8\u304f'), exact: true }).first().click()
     await page.getByPlaceholder(other.t('\u30e1\u30e2(\u4efb\u610f)'), { exact: true }).first().fill('After midnight')
     await page.getByRole('link', { name: back, exact: true }).click()
     await expect(page.getByPlaceholder(t('\u4f8b\uff1a\u5c71\u7530'))).toHaveValue('Draft participant')

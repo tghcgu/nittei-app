@@ -45,7 +45,7 @@ test('a selected ✕ stays readable in the dark theme', async ({ page, request }
   for (const theme of ['light', 'dark']) {
     if (theme === 'dark') await page.locator('.theme-toggle').click()
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme)
-    for (const value of ['◎', '○', '△', '✕', '-']) {
+    for (const value of ['◎', '○', '△', '✕']) {
       const button = page.locator(`[data-answer-candidate-id="${candidate.id}"][data-answer-value="${value}"]`)
       await button.click()
       await expect(button).toHaveClass(/font-bold/)
