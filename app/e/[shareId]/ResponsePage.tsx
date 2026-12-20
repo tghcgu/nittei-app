@@ -383,10 +383,10 @@ export function ResponsePage({ shareId, event, candidates, responses }: Props) {
   const hasLoadedResponsesRef = useRef(false)
   const [name, setName] = useState('')
   const [answers, setAnswers] = useState<Record<string, AnswerValue>>({})
-  // 個別メモ：記号を選んでいない日に ✎ から書く。「-」の回答として answers.note に保存
+  // 個別メモ：記号を選んでいない日に書く。「-」の回答として answers.note に保存
   const [detailNotes, setDetailNotes] = useState<Record<string, string>>({})
-  // ✎ を押してメモ欄を開いた日。空のまま離れたら ✎ に戻す
-  const [memoOpenId, setMemoOpenId] = useState<string | null>(null)
+  // 上の「✎ メモ」で、記号を選んでいない日のメモ欄を開く。ふだんは閉じて各行を狭く保つ
+  const [showMemos, setShowMemos] = useState(false)
   // 共通メモ：常時表示、回答全体で1つ（responses.note に保存）
   const [sharedNote, setSharedNote] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -491,7 +491,7 @@ export function ResponsePage({ shareId, event, candidates, responses }: Props) {
 
   useLanguageDraft(keysReady ? `response-${shareId}` : null, {
     name, sharedNote, answers, detailNotes, editingResponseId, pendingIdentity,
-    lastSetAllAnswers, answerPast, answerFuture, keepExistingAnswers, showPeerAnswers,
+    lastSetAllAnswers, answerPast, answerFuture, keepExistingAnswers, showPeerAnswers, showMemos,
   }, draft => {
     setName(draft.name)
     setSharedNote(draft.sharedNote)
@@ -504,6 +504,7 @@ export function ResponsePage({ shareId, event, candidates, responses }: Props) {
     setAnswerFuture(draft.answerFuture)
     setKeepExistingAnswers(draft.keepExistingAnswers)
     setShowPeerAnswers(draft.showPeerAnswers)
+    setShowMemos(draft.showMemos === true)
   })
 
   async function handleCopyUrl() {
@@ -796,6 +797,7 @@ export function ResponsePage({ shareId, event, candidates, responses }: Props) {
     [responseRows, editingResponseId]
   )
   const hasVisiblePeerAnswers = showPeerAnswers && peerResponses.length > 0
+  const memoCount = candidates.filter((c) => (answers[c.id] ?? '-') === '-' && detailNotes[c.id]?.trim()).length
   const answerScrollRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -830,6 +832,7 @@ export function ResponsePage({ shareId, event, candidates, responses }: Props) {
     }
     setAnswers(newAnswers)
     setDetailNotes(newDetailNotes)
+    setShowMemos(Object.keys(newDetailNotes).length > 0)
     setSharedNote(r.note ?? '')
     setEditingResponseId(r.id)
     setLastSetAllAnswers(null)
@@ -843,6 +846,7 @@ export function ResponsePage({ shareId, event, candidates, responses }: Props) {
     setName('')
     setAnswers({})
     setDetailNotes({})
+    setShowMemos(false)
     setSharedNote('')
     setEditingResponseId(null)
     setLastSetAllAnswers(null)
@@ -1584,6 +1588,7 @@ export function ResponsePage({ shareId, event, candidates, responses }: Props) {
       setName('')
       setAnswers({})
       setDetailNotes({})
+      setShowMemos(false)
       setSharedNote('')
       // editingResponseId はこの後クリアするので、新規か更新かを先に確定させる
       setSubmitSuccess(editingResponseId ? 'updated' : 'created')
@@ -2203,6 +2208,18 @@ export function ResponsePage({ shareId, event, candidates, responses }: Props) {
                     : t("他の人の回答を横に表示")}
                 </button>
               )}
+              <button
+                type="button"
+                onClick={() => setShowMemos((value) => !value)}
+                aria-pressed={showMemos}
+                className={`hit-area rounded-full border px-2 py-0.5 text-[11px] transition-colors ${
+                  showMemos
+                    ? 'border-rose-400 bg-rose-50 text-rose-800'
+                    : 'border-stone-300 text-stone-600 hover:border-rose-200 hover:text-rose-700'
+                }`}
+              >
+                {showMemos ? t("✓ メモ") : memoCount > 0 ? t("✎ メモ（{0}件）", memoCount) : t("✎ メモ")}
+              </button>
             </div>
             <p className="mt-0.5 text-[10px] leading-tight text-stone-600">{t("長押し・ドラッグでまとめて入力できます")}</p>
           </div>
@@ -2266,27 +2283,17 @@ export function ResponsePage({ shareId, event, candidates, responses }: Props) {
                         {opt.value}
                       </button>
                     ))}
-                    {(answers[c.id] ?? '-') === '-' && (memoOpenId === c.id || detailNotes[c.id] ? (
+                    {showMemos && (answers[c.id] ?? '-') === '-' && (
                       <input
                         type="text"
-                        autoFocus={memoOpenId === c.id}
                         value={detailNotes[c.id] ?? ''}
                         onChange={(e) => changeDetailNote(c.id, e.target.value)}
-                        onBlur={() => setMemoOpenId((id) => (id === c.id ? null : id))}
                         placeholder={t("メモ(任意)")}
                         className={`min-w-0 rounded-lg border border-blue-100 bg-blue-50/50 px-1.5 py-1 text-xs text-stone-700 placeholder-stone-500 focus:border-blue-300 focus:outline-none focus:ring-2 focus:ring-blue-100 ${
                           hasVisiblePeerAnswers ? 'w-12 sm:w-32' : 'w-0 flex-1'
                         }`}
                       />
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => setMemoOpenId(c.id)}
-                        aria-label={t("メモを書く")}
-                        title={t("メモを書く")}
-                        className="hit-area h-8 w-5 shrink-0 text-sm text-stone-600 transition-colors hover:text-stone-900"
-                      >✎</button>
-                    ))}
+                    )}
                   </div>
                 </div>
               ))}
