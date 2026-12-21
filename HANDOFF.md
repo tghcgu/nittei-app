@@ -19,6 +19,16 @@ PCが壊れると Claude の記憶（各PCの `~/.claude/projects/…/memory/`�
 - `.env.local` の値は公開しない・Git に入れない。秘密の値は `npx wrangler secret put` で入れる。Vercel のアカウント・プロジェクトは消さない（旧URLの転送に使っている）。
 - main は DB 移行が済むまで本番に出さない（main の `npm run deploy` は最初の `check:database` で止まる）。
 
+## 2026-12-20 公開、12-21 確認　回答欄の「−」を外し、日別メモを上のボタンにまとめた / One button for per-date notes
+
+記号を選ばなかった日は、これまでどおり「−」で保存する。「✎ メモ」を押すと、記号を選んでいない日だけメモ欄が開く。閉じても入力内容は残り、ボタンに件数が出る。一括回答とカレンダーの設定からも「−」を外した。PCでの見出しの幅も調整し、Next.js を 16.4.6 に更新した。
+
+- 12月20日に `ui/no-dash-input` → main `5e26b38`、`preview/no-dash-input` → `release/ui-20260910` `fe576d9` をマージ・push 済み。本番は Pages `909da658-fa74-4f6f-9f6b-270f38f1e52b`（`fe576d9`）。前の版は `053f61d4-56b0-48ad-8c9d-fca760f41f18`。
+- 12月21日に公開サイトで日英それぞれ幅320px・1440pxを確認。「−」がなく、記号を選んだ日にはメモ欄が出ず、閉じると件数が表示され、開き直すと入力内容が残っていた。`features.mjs` は67件、`sweep.mjs` は64通りすべて成功。本番DBへの書き込みは行っていない。
+- 前の住所の Worker は11月27日の `6a545ae4-b9f2-41a5-b3b1-a64789d24320` が100%稼働中。コードと設定に変更はなく、転送、確認ファイル、robots.txt の応答も正常だったため再デプロイはしていない。SQL と Cron の変更なし。
+
+English: the December 20 release removed the dash from answer controls and added a single notes button for unmarked dates. Both languages passed the read-only production checks on December 21. The redirect Worker remains on its November 27 version.
+
 ## 2026-11-27: PCで見出しまわりの左端をカードの中身に揃えた / The event header lines up with the card contents on wide screens
 
 オーナーの「左の余白他のに合わせて」「いやスマホは戻して パソコンの話」「マージ」。PC（lg 以上）では、回答フォームとみんなの回答のカードが画面の端から16px・中の余白24pxなので、中身は40pxから始まる。ところが見出しの帯・説明文・URLボタンは16pxから始まっていた。見出しの入れ物に `lg:px-6` を足して40pxに揃えた。スマホとタブレットは変えていない（最初にスマホ側を4pxへ寄せたが、オーナーの指示で戻した）。
